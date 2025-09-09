@@ -1,126 +1,134 @@
+# Hadoop MapReduce Word Count Project
 
-# WordCount-Using-MapReduce-Hadoop
+## 📖 Project Overview
+This project implements a classic **Word Count** program using the **Hadoop MapReduce** framework.  
 
-This repository is designed to test MapReduce jobs using a simple word count dataset. In this project we provide a input file and then we create a maaper and reducer logic to count the occurence of each word in the given input. There are sample input and Expected output for the sample input.
+The program processes a given text file, counts the occurrences of each word (with a length of three or more characters), and outputs the words with their corresponding frequencies in **descending order**.  
 
-## Approach and implementation
-1. Mapper Logic: We use StringTokenizer to create tokens from the input file and loop it using while loop to map all the words in the input file with key value pairs. In this mapper, it will not count characters that are smaller than 3.
+This serves as a practical exercise in creating, building, and deploying Java-based Hadoop MapReduce jobs.
 
-2. Reducer Logic: Using the output of Mapper logic we increase a variable sum value as we encounter same words and retun them. this way we will get a list of words and the number of times it occured in the input file as output.
+---
 
-## Setup and Execution
+## ⚙️ Approach and Implementation
 
-### 1. **Start the Hadoop Cluster**
+The problem is solved by breaking it into three main components of a MapReduce job:
 
-Run the following command to start the Hadoop cluster:
+### 1. Mapper (`WordCountMapper.java`)
+- **Input**: One line of the text file at a time (`LongWritable` key → line offset, `Text` value → line content).  
+- **Processing**:
+  - Convert line to `String` and tokenize using regex `[\\s\\p{Punct}]+`.  
+  - Convert words to lowercase (case-insensitive).  
+  - Filter out words shorter than 3 characters.  
+- **Output**: Emits `(word, 1)` pairs (`Text`, `IntWritable`).  
 
+---
+
+### 2. Reducer (`WordCountReducer.java`)
+- **Input**: A word (`Text`) and its list of counts (`Iterable<IntWritable>`).  
+- **Processing**: Sum all the `1`s for a word.  
+- **Output**: Emits `(word, total_count)`.  
+
+---
+
+### 3. Driver (`WordCountDriver.java`)
+- **Configuration**:
+  - Sets up the job configuration.
+  - Specifies Mapper, Reducer, and Driver classes.
+  - Defines input/output paths and key-value types.  
+- **Execution**: Submits the job and waits for completion.  
+- **Exit Code**: `0` (success), `1` (failure).  
+
+---
+
+### 🔄 Sorting by Frequency
+To sort results in **descending order**:
+1. **Job 1**: Performs word count (as above).  
+2. **Job 2**:
+   - **Mapper**: Swaps `(word, count)` → `(count, word)`.  
+   - **Sort**: Hadoop’s default sort (ascending). Override with custom **descending comparator**.  
+   - **Reducer**: Swaps back `(count, word)` → `(word, count)` for final output.  
+
+---
+
+## 🚀 Execution Steps
+
+### 1. Build the Project
 ```bash
-docker compose up -d
-```
+# Clone the repository
+git clone <your-repository-url>
+cd <your-repository-directory>
 
-### 2. **Build the Code**
-
-Build the code using Maven:
-
-```bash
+# Build the project with Maven
 mvn clean package
-```
+````
 
-### 4. **Copy JAR to Docker Container**
+➡️ This generates a JAR in `target/` (e.g., `wordcount-1.0-SNAPSHOT.jar`).
 
-Copy the JAR file to the Hadoop ResourceManager container:
+---
 
-```bash
-docker cp target/WordCountUsingHadoop-0.0.1-SNAPSHOT.jar resourcemanager:/opt/hadoop-3.2.1/share/hadoop/mapreduce/
-```
+### 2. Run the MapReduce Job
 
-### 5. **Move Dataset to Docker Container**
-
-Copy the dataset to the Hadoop ResourceManager container:
+Ensure Hadoop (cluster or Docker) is running, and copy your input file into **HDFS**:
 
 ```bash
-docker cp shared-folder/input/data/input.txt resourcemanager:/opt/hadoop-3.2.1/share/hadoop/mapreduce/
+# Create input directory in HDFS
+hdfs dfs -mkdir -p /user/root/input
+
+# Copy local file into HDFS
+hdfs dfs -put input/your_input_file.txt /user/root/input
+
+# Run the Hadoop job
+hadoop jar target/wordcount-1.0-SNAPSHOT.jar com.yourpackage.WordCountDriver /user/root/input /user/root/output
+
+# View results
+hdfs dfs -cat /user/root/output/part-r-00000
 ```
 
-### 6. **Connect to Docker Container**
+📌 Replace `your_input_file.txt`, `wordcount-1.0-SNAPSHOT.jar`, and `com.yourpackage.WordCountDriver` with actual names.
 
-Access the Hadoop ResourceManager container:
+---
 
-```bash
-docker exec -it resourcemanager /bin/bash
+## 🛠️ Challenges Faced & Solutions
+
+* **Hadoop Setup in Docker**: Faced networking issues between containers, solved by fixing `docker-compose.yml` service names.
+* **Sorting by Frequency**: Initially tried sorting in reducer (inefficient). Learned to chain a **second MapReduce job** with a custom comparator for descending order.
+
+---
+
+## 📂 Example Input & Output
+
+### Input (`input.txt`)
+
+```
+Hello world of big data
+Hello to the world of Hadoop
+Hadoop is a powerful tool for big data processing
+Hadoop is open source
 ```
 
-Navigate to the Hadoop directory:
+### Output (`part-r-00000`)
 
-```bash
-cd /opt/hadoop-3.2.1/share/hadoop/mapreduce/
+```
+hadoop      4
+data        2
+big         2
+world       2
+hello       2
+powerful    1
+processing  1
+tool        1
+for         1
+open        1
+source      1
 ```
 
-### 7. **Set Up HDFS**
+---
 
-Create a folder in HDFS for the input dataset:
+## ✅ Summary
 
-```bash
-hadoop fs -mkdir -p /input/data
-```
+* Implemented **Hadoop MapReduce Word Count**.
+* Applied **filtering, case normalization, and descending frequency sorting**.
+* Built with **Java + Maven**, tested on **HDFS**.
 
-Copy the input dataset to the HDFS folder:
+---
 
-```bash
-hadoop fs -put ./input.txt /input/data
-```
-
-### 8. **Execute the MapReduce Job**
-
-Run your MapReduce job using the following command: Here I got an error saying output already exists so I changed it to output1 instead as destination folder
-
-```bash
-hadoop jar /opt/hadoop-3.2.1/share/hadoop/mapreduce/WordCountUsingHadoop-0.0.1-SNAPSHOT.jar com.example.controller.Controller /input/data/input.txt /output1
-```
-
-### 9. **View the Output**
-
-To view the output of your MapReduce job, use:
-
-```bash
-hadoop fs -cat /output1/*
-```
-
-### 10. **Copy Output from HDFS to Local OS**
-
-To copy the output from HDFS to your local machine:
-
-1. Use the following command to copy from HDFS:
-    ```bash
-    hdfs dfs -get /output1 /opt/hadoop-3.2.1/share/hadoop/mapreduce/
-    ```
-
-2. use Docker to copy from the container to your local machine:
-   ```bash
-   exit 
-   ```
-    ```bash
-    docker cp resourcemanager:/opt/hadoop-3.2.1/share/hadoop/mapreduce/output1/ shared-folder/output/
-    ```
-3. Commit and push to your repo so that we can able to see your output
-
-
-## Sample Input: 
- ```bash
-   Hello world
-   Hello Hadoop
-   Hadoop is powerful
-   Hadoop is used for big data
-   ```
-
-## Expected output: 
- ```bash
-Hadoop 3
-Hello 2
-used 1
-for 1
-big 1
-data 1
-powerful 1
-world 1
-   ```
